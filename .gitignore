@@ -183,3 +183,5 @@ websight_examples/
 testset_final/
 predictions_*/
 **/usage.json
+evaluation_output/
+*.jsonl
