@@ -34,6 +34,8 @@ python -m pip install \
   opencv-python-headless openai-clip playwright joblib
 ```
 
+并确保已安装 `torch` / `torchvision`（CLIP 指标依赖）。
+
 ### 2. 安装 Playwright (用于截图)
 
 ```bash
@@ -69,7 +71,7 @@ python -m pip install -U opencv-python-headless
   - LlamaFactory 对话格式：`messages` 中 `role=assistant` 的 `content`
 - 图片路径（可选，用于推理/检查，不影响评测）：`images[0]` 或 `image` / `image_path`
 
-注意：评测本身只依赖参考 HTML，不依赖图片目录；`design2code_images/` 主要用于你在别处做推理时读取图片。
+注意：评测会用 Playwright 将 reference/prediction 的 HTML 渲染成截图后计算指标，不直接使用数据集自带的 `images` 截图；`design2code_images/` 主要用于索引对齐/推理读取图片（评测本身通常不需要 `--images_dir`）。
 
 ---
 
@@ -101,7 +103,8 @@ python -m pip install -U opencv-python-headless
 
 - 预测 HTML 字段名：`response` / `predict` / `prediction` / `pred` / `pred_html` / `generated_html` / `output` / `generated`
 - LlamaFactory 对话格式：`messages` 中 `role=assistant` 的 `content` 会作为预测 HTML
-- 如果缺少 `index`：优先从 `images[0]` 的文件名解析（例如 `000123.png` -> 123），否则使用该行的行号（从 0 开始）；此时要求预测文件的行顺序与数据集一致
+- 如果缺少 `index`：优先从 `images[0]` 的文件名解析（例如 `000123.png` -> 123），否则使用该行的行号（从 0 开始）；此时要求预测文件的行数/顺序与数据集一致
+- 示例：`design2code_qwen2_5vl_3b_predictions.jsonl` 每行是 `{ "prompt": ..., "predict": ... }`，没有 `index`，因此默认用行号对齐
 - 如果 HTML 被 ``` 或 ```html 包裹：会自动去掉 code fence，仅保留中间的 HTML
 
 ---
@@ -147,12 +150,13 @@ Final Score = 0.2 × (Block-Match + Text + Position + Color + CLIP)
 ```bash
 python my_evaluation/run_evaluation.py \
     --project_path . \
-    --results_file design2code_qwen2_5vl_3b_predictions.jsonl \
     --dataset_jsonl train-00000-of-00001.jsonl \
-    --images_dir design2code_images \
+    --results_file design2code_qwen2_5vl_3b_predictions.jsonl \
     --model_name qwen2_5vl_3b \
     --n_jobs 8
 ```
+
+如果你的数据集 JSONL 里 `images[0]` 只有文件名（没有 `design2code_images/` 前缀），再额外加：`--images_dir design2code_images`。
 
 注意：`--results_file` 应该指向“预测输出”，不要和 `--dataset_jsonl` 使用同一个 ground truth 文件，否则等价于 self-eval。
 
